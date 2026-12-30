@@ -364,6 +364,29 @@ test('external contact cannot execute owner commands like !ai off', async () => 
     );
     assert.equal(off.action, 'command_handled');
     assert.equal(h.repos.settings.get('aiEnabled'), false);
+
+    // External contact CANNOT change owner status with !status
+    const extStatus = await h.autoReplyHandler.handleMessage(
+      makeWaMsg({ id: 'EXT2', remoteJid: '628999000111@s.whatsapp.net', fromMe: false, text: '!status hacked' }),
+      'notify',
+    );
+    assert.equal(extStatus.action, 'skipped_ai_disabled');
+    assert.notEqual(h.repos.settings.get('statusMessage'), 'hacked');
+
+    // Owner CAN switch status using shortcut or custom text
+    const st1 = await h.autoReplyHandler.handleMessage(
+      makeWaMsg({ id: 'ST1', remoteJid: '6281111111111@s.whatsapp.net', fromMe: true, text: '!status kuliah' }),
+      'notify',
+    );
+    assert.equal(st1.action, 'command_handled');
+    assert.equal(h.repos.settings.get('statusMessage'), 'Juky sedang kuliah');
+
+    const st2 = await h.autoReplyHandler.handleMessage(
+      makeWaMsg({ id: 'ST2', remoteJid: '6281111111111@s.whatsapp.net', fromMe: true, text: '!status Juky lagi UTS sampai jam 16.00' }),
+      'notify',
+    );
+    assert.equal(st2.action, 'command_handled');
+    assert.equal(h.repos.settings.get('statusMessage'), 'Juky lagi UTS sampai jam 16.00');
   } finally {
     h.db.close();
   }
@@ -491,6 +514,21 @@ test('dashboard API enforces authentication, CRUD exclusions, and never leaks se
       headers: { Cookie: cookiePair },
     });
     assert.equal(delRes.status, 200);
+
+    // Quick status endpoint
+    const statusRes = await fetch(`${baseUrl}/api/settings/status`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Cookie: cookiePair },
+      body: JSON.stringify({ statusMessage: 'Juky sedang tidur' }),
+    });
+    assert.equal(statusRes.status, 200);
+    const statusJson = await statusRes.json();
+    assert.equal(statusJson.statusMessage, 'Juky sedang tidur');
+
+    const ovRes = await fetch(`${baseUrl}/api/overview`, { headers: { Cookie: cookiePair } });
+    assert.equal(ovRes.status, 200);
+    const ovJson = await ovRes.json();
+    assert.equal(ovJson.statusMessage, 'Juky sedang tidur');
   } finally {
     await new Promise((resolve) => server.close(resolve));
     h.db.close();

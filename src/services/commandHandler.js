@@ -1,5 +1,32 @@
 import { normalizePhoneNumber, phoneToJid } from '../utils/phone.js';
 
+export const STATUS_SHORTCUTS = {
+  tidur: 'sedang tidur',
+  kuliah: 'sedang kuliah',
+  sibuk: 'sedang sibuk',
+  jalan: 'sedang di jalan',
+  dijalan: 'sedang di jalan',
+  makan: 'sedang makan',
+  istirahat: 'sedang istirahat',
+  main: 'sedang istirahat / main',
+  nugas: 'sedang mengerjakan tugas',
+  kerja: 'sedang bekerja',
+  rapat: 'sedang rapat',
+  meeting: 'sedang rapat',
+  mandi: 'sedang mandi',
+  olahraga: 'sedang olahraga',
+};
+
+export function resolveOwnerStatusText(rawInput, ownerName = 'Juky') {
+  const cleaned = String(rawInput ?? '').trim();
+  if (!cleaned) return '';
+  const key = cleaned.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(STATUS_SHORTCUTS, key)) {
+    return `${ownerName} ${STATUS_SHORTCUTS[key]}`;
+  }
+  return cleaned.slice(0, 200);
+}
+
 /**
  * Handles owner-only WhatsApp commands:
  *   !ai on
@@ -104,9 +131,11 @@ export function createCommandHandler({
         const waStatus = getWaStatus?.() || { state: 'unknown' };
         const summary = repos.stats.getSummary(1);
         const takeoverMins = takeoverManager.getDurationMinutes();
+        const ownerStatus = repos.settings.get('statusMessage', `${repos.settings.get('ownerName', 'Juky')} sedang sibuk`);
         const statusLines = [
           '🤖 *Status Juky AI Personal Assistant*',
           '',
+          `• Status Pemilik: ${ownerStatus}`,
           `• AI Auto-Reply: ${aiEnabled ? 'AKTIF ✅' : 'NONAKTIF ⏸️'}`,
           `• WhatsApp: ${waStatus.state === 'open' ? 'Terhubung ✅' : waStatus.state}`,
           `• Pesan masuk hari ini: ${summary.today.incoming}`,
@@ -179,6 +208,44 @@ export function createCommandHandler({
       return true;
     }
 
+    if (cmd === '!status') {
+      const ownerName = repos.settings.get('ownerName', 'Juky');
+      const rawArg = trimmed.slice('!status'.length).trim();
+      if (!rawArg) {
+        const currentStatus = repos.settings.get('statusMessage', `${ownerName} sedang sibuk`);
+        await replyToOwner({
+          isSelfChat,
+          chatJid,
+          text: [
+            `📍 *Status ${ownerName} saat ini:*`,
+            `"${currentStatus}"`,
+            '',
+            'Cara ganti cepat:',
+            '• `!status tidur`',
+            '• `!status kuliah`',
+            '• `!status sibuk`',
+            '• `!status jalan`',
+            '• `!status makan`',
+            '• `!status istirahat`',
+            '• `!status nugas`',
+            `• atau bebas: \`!status ${ownerName} lagi rapat sampai jam 4\``,
+          ].join('\n'),
+        });
+        return true;
+      }
+
+      const nextStatus = resolveOwnerStatusText(rawArg, ownerName);
+      repos.settings.set('statusMessage', nextStatus);
+      logger?.info('command', `Status pemilik diperbarui lewat WhatsApp: "${nextStatus}".`);
+      emitEvent?.('settings', { statusMessage: nextStatus, ownerName });
+      await replyToOwner({
+        isSelfChat,
+        chatJid,
+        text: `✅ Status pemilik diperbarui menjadi:\n*"${nextStatus}"*`,
+      });
+      return true;
+    }
+
     if (cmd === '!help') {
       await replyToOwner({
         isSelfChat,
@@ -188,6 +255,7 @@ export function createCommandHandler({
           '• `!ai on` — Aktifkan auto-reply AI',
           '• `!ai off` — Matikan auto-reply AI',
           '• `!ai status` — Cek status & statistik hari ini',
+          '• `!status [teks]` — Cek/ganti cepat status pemilik',
           '• `!takeover [nomor]` — Jeda AI untuk kontak',
           '• `!resume [nomor]` — Aktifkan AI kembali untuk kontak',
           '• `!reset [nomor]` — Reset riwayat memory kontak',

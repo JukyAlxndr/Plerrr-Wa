@@ -170,10 +170,33 @@
                 </div>
                 <div class="mini-meta">
                   <span>Command Owner</span>
-                  <code>!ai on / off / status</code>
+                  <code>!ai · !status · !takeover</code>
                 </div>
               </div>
             </div>
+          </div>
+
+          <div class="card quick-owner-status-card">
+            <div class="card-head wrap">
+              <div>
+                <span class="eyebrow">Status Pemilik Saat Ini (Ganti Cepat)</span>
+                <h3 id="overview-owner-status">-</h3>
+              </div>
+              <span class="muted">Juga bisa dari WA: <code>!status tidur</code> · <code>!status kuliah</code></span>
+            </div>
+            <div id="quick-status-chips" class="status-chips">
+              <button class="chip-btn" type="button" data-quick-status="sedang tidur">😴 Tidur</button>
+              <button class="chip-btn" type="button" data-quick-status="sedang kuliah">📚 Kuliah</button>
+              <button class="chip-btn" type="button" data-quick-status="sedang sibuk">💼 Sibuk</button>
+              <button class="chip-btn" type="button" data-quick-status="sedang di jalan">🛵 Di jalan</button>
+              <button class="chip-btn" type="button" data-quick-status="sedang makan">🍽️ Makan</button>
+              <button class="chip-btn" type="button" data-quick-status="sedang mengerjakan tugas">📝 Nugas</button>
+              <button class="chip-btn" type="button" data-quick-status="sedang istirahat / main">🎮 Istirahat</button>
+            </div>
+            <form id="quick-status-form" class="check-row">
+              <input id="quick-status-input" type="text" maxlength="200" placeholder="Atau tulis status custom, misal: Juky lagi UTS sampai jam 16.00" required />
+              <button class="btn btn-primary btn-sm" type="submit">Update</button>
+            </form>
           </div>
 
           <div class="kpi-grid">
@@ -429,6 +452,15 @@
             <div class="field">
               <label for="p-status-message">Status Pemilik Saat Ini</label>
               <input id="p-status-message" type="text" placeholder="Contoh: Juky lagi tidur / kuliah / sibuk ngerjain project" required />
+              <div id="personality-status-chips" class="status-chips">
+                <button class="chip-btn" type="button" data-fill-status="sedang tidur">😴 Tidur</button>
+                <button class="chip-btn" type="button" data-fill-status="sedang kuliah">📚 Kuliah</button>
+                <button class="chip-btn" type="button" data-fill-status="sedang sibuk">💼 Sibuk</button>
+                <button class="chip-btn" type="button" data-fill-status="sedang di jalan">🛵 Di jalan</button>
+                <button class="chip-btn" type="button" data-fill-status="sedang makan">🍽️ Makan</button>
+                <button class="chip-btn" type="button" data-fill-status="sedang mengerjakan tugas">📝 Nugas</button>
+                <button class="chip-btn" type="button" data-fill-status="sedang istirahat / main">🎮 Istirahat</button>
+              </div>
             </div>
 
             <div class="field">

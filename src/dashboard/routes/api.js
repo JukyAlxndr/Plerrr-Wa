@@ -9,6 +9,10 @@ const toggleAiSchema = z.object({
   enabled: z.boolean(),
 });
 
+const statusMessageSchema = z.object({
+  statusMessage: z.string().trim().min(2).max(200),
+});
+
 const exclusionSchema = z.object({
   phone: z.string().min(4).max(80),
   name: z.string().min(1).max(100),
@@ -204,6 +208,8 @@ export function createApiRouter({
       wa: whatsapp.getStatus(),
       aiEnabled: Boolean(repos.settings.get('aiEnabled', true)),
       takeoverMinutes: takeoverManager.getDurationMinutes(),
+      ownerName: repos.settings.get('ownerName', config.owner.name || 'Juky'),
+      statusMessage: repos.settings.get('statusMessage', `${config.owner.name || 'Juky'} sedang sibuk`),
       stats: repos.stats.getSummary(days),
       openai: getSafeOpenAiInfo(repos),
       recentNotifications: repos.notifications.list(8),
@@ -385,6 +391,20 @@ export function createApiRouter({
   // Settings
   router.get('/settings', (req, res) => {
     res.json(getAllSafeSettings(repos));
+  });
+
+  // Quick 1-click owner status update (also synced live via SSE)
+  router.put('/settings/status', (req, res) => {
+    const parsed = statusMessageSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ error: 'Status pemilik harus berisi 2–200 karakter.' });
+    }
+    const statusMessage = parsed.data.statusMessage;
+    const ownerName = repos.settings.get('ownerName', config.owner.name || 'Juky');
+    repos.settings.set('statusMessage', statusMessage);
+    logger?.info('settings', `Status pemilik diperbarui menjadi: "${statusMessage}".`);
+    emitEvent('settings', { statusMessage, ownerName });
+    res.json({ ok: true, statusMessage, ownerName });
   });
 
   router.put('/settings/personality', (req, res) => {

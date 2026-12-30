@@ -48,6 +48,8 @@ const state = {
   aiPresets: [],
   providerKeyStatuses: {},
   savedAiProvider: null,
+  ownerName: 'Juky',
+  statusMessage: '',
 };
 
 function $(id) {
@@ -221,6 +223,15 @@ function connectSse() {
       if (payload.general?.takeoverMinutes) {
         $('overview-takeover-mins').textContent = `${payload.general.takeoverMinutes} menit`;
       }
+      if (typeof payload.ownerName === 'string' && payload.ownerName.trim()) {
+        state.ownerName = payload.ownerName.trim();
+      }
+      if (typeof payload.statusMessage === 'string') {
+        renderOwnerStatus(payload.statusMessage, state.ownerName);
+      } else if (payload.personality?.statusMessage) {
+        state.ownerName = payload.personality.ownerName || state.ownerName;
+        renderOwnerStatus(payload.personality.statusMessage, state.ownerName);
+      }
     } catch { /* ignore */ }
   });
   es.addEventListener('log', (e) => {
@@ -325,6 +336,26 @@ function renderWaStatus(wa) {
   } else {
     qrBox.classList.add('hidden');
   }
+}
+
+function renderOwnerStatus(statusMessage, ownerName = state.ownerName) {
+  const cleanStatus = String(statusMessage || '').trim() || `${ownerName || 'Juky'} sedang sibuk`;
+  state.statusMessage = cleanStatus;
+  if (ownerName) state.ownerName = ownerName;
+
+  $('overview-owner-status').textContent = cleanStatus;
+  $('quick-status-input').value = cleanStatus;
+
+  const normalized = cleanStatus.toLowerCase();
+  document.querySelectorAll('[data-quick-status]').forEach((btn) => {
+    const expected = `${state.ownerName || 'Juky'} ${btn.dataset.quickStatus}`.toLowerCase();
+    btn.classList.toggle('active', normalized === expected);
+  });
+  document.querySelectorAll('[data-fill-status]').forEach((btn) => {
+    const typedOwner = ($('p-owner-name').value || state.ownerName || 'Juky').trim();
+    const expected = `${typedOwner} ${btn.dataset.fillStatus}`.toLowerCase();
+    btn.classList.toggle('active', ($('p-status-message').value || cleanStatus).trim().toLowerCase() === expected);
+  });
 }
 
 function renderAiState(enabled) {
@@ -487,6 +518,7 @@ async function loadOverview() {
     state.overview = data;
     renderWaStatus(data.wa);
     renderAiState(data.aiEnabled);
+    renderOwnerStatus(data.statusMessage, data.ownerName || 'Juky');
     renderStats(data.stats);
     $('overview-takeover-mins').textContent = `${data.takeoverMinutes} menit`;
     $('overview-openai-state').textContent = data.openai.configured
@@ -1315,6 +1347,49 @@ function bindEvents() {
     } catch (err) {
       showToast(err.message, 'error');
     }
+  });
+
+  // Quick status chips & form (Overview + Personality)
+  async function saveQuickStatus(statusText) {
+    const cleaned = String(statusText || '').trim();
+    if (cleaned.length < 2) {
+      showToast('Status pemilik minimal 2 karakter.', 'warn');
+      return;
+    }
+    try {
+      const res = await apiRequest('/api/settings/status', {
+        method: 'PUT',
+        body: { statusMessage: cleaned },
+      });
+      renderOwnerStatus(res.statusMessage, res.ownerName);
+      if ($('p-status-message')) $('p-status-message').value = res.statusMessage;
+      showToast(`Status diubah: "${res.statusMessage}"`, 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
+  }
+
+  $('quick-status-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-quick-status]');
+    if (!btn) return;
+    const owner = state.ownerName || 'Juky';
+    saveQuickStatus(`${owner} ${btn.dataset.quickStatus}`);
+  });
+
+  $('quick-status-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveQuickStatus($('quick-status-input').value);
+  });
+
+  $('personality-status-chips').addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-fill-status]');
+    if (!btn) return;
+    const owner = ($('p-owner-name').value || state.ownerName || 'Juky').trim();
+    const text = `${owner} ${btn.dataset.fillStatus}`;
+    $('p-status-message').value = text;
+    document.querySelectorAll('[data-fill-status]').forEach((b) => {
+      b.classList.toggle('active', b === btn);
+    });
   });
 
   // Logs controls
